@@ -16,8 +16,10 @@
 ///   replaces the public GitHub accelerator list (empty string = none).
 library;
 
-/// GitHub repository the releases live in.
-const updateRepo = 'ccch1mneyyy/dsh-go';
+const _upstreamRepo = 'ccch1mneyyy/dsh-go';
+
+/// GitHub repository the releases live in. Custom repositories use their own GitHub manifests.
+const updateRepo = String.fromEnvironment('DSH_UPDATE_REPO', defaultValue: _upstreamRepo);
 
 /// `releases/latest` of the REST API: tag, notes, assets with sizes and
 /// SHA-256 digests. Unauthenticated: 60 requests per hour per IP.
@@ -141,11 +143,17 @@ const publicMirrors = [
 ];
 
 const _unset = '\u0000';
-const _mirrorDefine = String.fromEnvironment('DSH_UPDATE_MIRROR', defaultValue: updateDownloadOrigin);
+const _mirrorDefine = String.fromEnvironment(
+  'DSH_UPDATE_MIRROR',
+  defaultValue: updateRepo == _upstreamRepo ? updateDownloadOrigin : '',
+);
 const _feedDefine = String.fromEnvironment('DSH_UPDATE_FEED', defaultValue: _unset);
 const _mirrorsDefine = String.fromEnvironment('DSH_UPDATE_MIRRORS', defaultValue: _unset);
 const _betaTokenDefine = String.fromEnvironment('DSH_BETA_CHANNEL_TOKEN');
-const _betaOriginDefine = String.fromEnvironment('DSH_BETA_CHANNEL_ORIGIN', defaultValue: updateMirrorOrigin);
+const _betaOriginDefine = String.fromEnvironment(
+  'DSH_BETA_CHANNEL_ORIGIN',
+  defaultValue: updateRepo == _upstreamRepo ? updateMirrorOrigin : '',
+);
 
 /// The configuration the app ships with (see the library comment for overrides).
 UpdateSources defaultUpdateSources() => buildUpdateSources(

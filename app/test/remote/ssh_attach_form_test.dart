@@ -65,6 +65,18 @@ void main() {
     expect(raw, isNot(contains('synthetic-token')));
   });
 
+  testWidgets('switching an attach-only host to Codex saves without a DSH token', (tester) async {
+    final config = sampleSsh.copyWith(dshMode: SshDshMode.attachOnly);
+    final container = await pump(tester, config, FakeSshServer());
+    await tester.tap(find.text('Codex').first);
+    await tester.pumpAndSettle();
+    expect(find.text('重启托管 DSH'), findsNothing);
+    expect(find.text('Codex 可执行文件（可选）'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '保存'));
+    await tester.pumpAndSettle();
+    expect(container.read(hostsProvider).ssh.single.backend, RemoteBackend.codex);
+  });
+
   testWidgets('managed restart requires a separate confirmation and normal test never kills', (tester) async {
     final server = FakeSshServer();
     server.remote.dshInstalled = false;

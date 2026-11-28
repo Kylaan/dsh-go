@@ -18581,6 +18581,27 @@ class L10nZh extends L10n {
   String get remoteHostedStopFailed => '未能停止分享，链接仍然有效。请重试。';
 
   @override
+  String get remoteCodexHostIntro => '通过 SSH 连接服务器上已登录的 Codex。';
+
+  @override
+  String get remoteCodexHostHelp => '使用服务器上的 Codex 登录。留空使用默认路径。';
+
+  @override
+  String get remoteCodexBinary => 'Codex 可执行文件（可选）';
+
+  @override
+  String get remoteCodexSocket => '控制 socket（可选）';
+
+  @override
+  String get remoteCodexWorkspace => 'Codex 工作台';
+
+  @override
+  String get remoteCodexWorkspaceHint => '通过 SSH 查看远程 Codex 对话 · 只读';
+
+  @override
+  String get remoteDshPluginsRequireDsh => '此功能仅适用于 DSH 插件，请先切换到 DSH 主机。';
+
+  @override
   String get remoteNetworkLocalIpVersion => '手机 ICE IP 版本';
 
   @override
@@ -18600,6 +18621,11 @@ class L10nZh extends L10n {
 
   @override
   String get searchKwRemoteCompactHistory => '精简 简洁 历史 工具 传输 流量 远程 compact slim lite';
+
+  @override
+  String remoteAttachmentFileLimit(String name, int limit) {
+    return '$name：当前主机支持的文件上限为 $limit MiB。';
+  }
 
   @override
   String get remotePairEntry => '扫码配对电脑';

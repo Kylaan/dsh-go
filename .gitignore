@@ -46,3 +46,17 @@ site/build/
 runtime/ohos/process/build/
 # NodeMobile, the runtime archive and addon sources: tooling/ios/prepare-engine.sh
 app/ios/Engine/
+# Flutter package test/build output
+packages/*/build/
+
+# Local credentials and private diagnostics (keep outside source control)
+**/key.properties
+*.jks
+*.keystore
+.env
+.env.*
+!.env.example
+/private-diagnostics/
+
+# Kotlin compiler session markers are local build state.
+/app/android/.kotlin/

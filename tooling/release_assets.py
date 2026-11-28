@@ -129,16 +129,16 @@ def sha256(path: pathlib.Path) -> str:
     return digest.hexdigest()
 
 
-def gh(*args: str) -> str:
-    run = subprocess.run(["gh", *args, "--repo", REPO], capture_output=True, text=True)
+def gh(*args: str, repo: str = REPO) -> str:
+    run = subprocess.run(["gh", *args, "--repo", repo], capture_output=True, text=True)
     if run.returncode:
         raise ReleaseError(f"gh {' '.join(args[:2])} failed: {run.stderr.strip()} (--delta-from 0 makes no patches)")
     return run.stdout
 
 
-def previous_releases(tag: str, count: int) -> list[str]:
+def previous_releases(tag: str, count: int, repo: str = REPO) -> list[str]:
     """The tags of the [count] newest published releases other than [tag]."""
-    releases = json.loads(gh("release", "list", "--exclude-drafts", "--limit", "50", "--json", "tagName,publishedAt"))
+    releases = json.loads(gh("release", "list", "--exclude-drafts", "--limit", "50", "--json", "tagName,publishedAt", repo=repo))
     releases.sort(key=lambda r: r["publishedAt"], reverse=True)
     return [r["tagName"] for r in releases if r["tagName"] != tag][:count]
 
@@ -153,13 +153,15 @@ def listed(sums: pathlib.Path, name: str) -> str | None:
     return None
 
 
-def published_apk(tag: str, cache: pathlib.Path) -> pathlib.Path:
+def published_apk(tag: str, cache: pathlib.Path, repo: str = REPO) -> pathlib.Path:
     """[tag]'s arm64 APK from its GitHub release, kept in [cache], as the
     release's SHA256SUMS says it is."""
+    if repo != REPO:
+        cache = cache / repo
     name = f"dsh-go-{tag.removeprefix('v')}-arm64.apk"
     apk, sums = cache / tag / name, cache / tag / "SHA256SUMS"
     if not (apk.is_file() and listed(sums, name) == sha256(apk)):
-        gh("release", "download", tag, "--pattern", name, "--pattern", "SHA256SUMS", "--dir", str(cache / tag), "--clobber")
+        gh("release", "download", tag, "--pattern", name, "--pattern", "SHA256SUMS", "--dir", str(cache / tag), "--clobber", repo=repo)
         if listed(sums, name) != sha256(apk):
             raise ReleaseError(f"{tag}: {name} doesn't match the release's SHA256SUMS")
     return apk
@@ -209,6 +211,7 @@ def main() -> None:
         "a +build given here must match them.",
     )
     parser.add_argument("--notes", type=pathlib.Path, help="Markdown release notes (shown in the app)")
+    parser.add_argument("--repo", default=REPO, help="GitHub owner/repository for this release")
     parser.add_argument("--out", type=pathlib.Path, default=ROOT / "dist")
     parser.add_argument("--base-url", help="absolute or relative URL prefix for the APKs in update.json")
     parser.add_argument(
@@ -278,8 +281,8 @@ def main() -> None:
     patches = []
     if args.delta_from and "arm64" in assets:
         try:
-            for old_tag in previous_releases(tag, args.delta_from):
-                old = published_apk(old_tag, CACHE)
+            for old_tag in previous_releases(tag, args.delta_from, args.repo):
+                old = published_apk(old_tag, CACHE, args.repo)
                 old_name, old_code = apk_version(aapt2, old)
                 patch = patch_from(old, f"{old_name}+{old_code}", args.out / assets["arm64"]["name"], name, args.out)
                 if patch:
@@ -296,7 +299,7 @@ def main() -> None:
         "title": f"DSH Go {name}",
         "publishedAt": datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
         "notes": args.notes.read_text(encoding="utf-8").strip() if args.notes else "",
-        "page": f"https://github.com/{REPO}/releases/tag/{tag}",
+        "page": f"https://github.com/{args.repo}/releases/tag/{tag}",
         "assets": assets,
     }
     if patches:
@@ -313,7 +316,7 @@ def main() -> None:
         print("  " + line)
     print("  update.json")
     notes = f" --notes-file {args.notes}" if args.notes else ""
-    print(f"\ngh release create {tag} {args.out}/* --repo {REPO} --title 'DSH Go {name}'{notes}")
+    print(f"\ngh release create {tag} {args.out}/* --repo {args.repo} --title 'DSH Go {name}'{notes}")
 
 
 if __name__ == "__main__":

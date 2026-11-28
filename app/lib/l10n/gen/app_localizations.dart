@@ -34122,6 +34122,48 @@ abstract class L10n {
   /// **'未能停止分享，链接仍然有效。请重试。'**
   String get remoteHostedStopFailed;
 
+  /// No description provided for @remoteCodexHostIntro.
+  ///
+  /// In zh, this message translates to:
+  /// **'通过 SSH 连接服务器上已登录的 Codex。'**
+  String get remoteCodexHostIntro;
+
+  /// No description provided for @remoteCodexHostHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用服务器上的 Codex 登录。留空使用默认路径。'**
+  String get remoteCodexHostHelp;
+
+  /// No description provided for @remoteCodexBinary.
+  ///
+  /// In zh, this message translates to:
+  /// **'Codex 可执行文件（可选）'**
+  String get remoteCodexBinary;
+
+  /// No description provided for @remoteCodexSocket.
+  ///
+  /// In zh, this message translates to:
+  /// **'控制 socket（可选）'**
+  String get remoteCodexSocket;
+
+  /// No description provided for @remoteCodexWorkspace.
+  ///
+  /// In zh, this message translates to:
+  /// **'Codex 工作台'**
+  String get remoteCodexWorkspace;
+
+  /// No description provided for @remoteCodexWorkspaceHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'通过 SSH 查看远程 Codex 对话 · 只读'**
+  String get remoteCodexWorkspaceHint;
+
+  /// No description provided for @remoteDshPluginsRequireDsh.
+  ///
+  /// In zh, this message translates to:
+  /// **'此功能仅适用于 DSH 插件，请先切换到 DSH 主机。'**
+  String get remoteDshPluginsRequireDsh;
+
   /// No description provided for @remoteNetworkLocalIpVersion.
   ///
   /// In zh, this message translates to:
@@ -34163,6 +34205,12 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'精简 简洁 历史 工具 传输 流量 远程 compact slim lite'**
   String get searchKwRemoteCompactHistory;
+
+  /// No description provided for @remoteAttachmentFileLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name}：当前主机支持的文件上限为 {limit} MiB。'**
+  String remoteAttachmentFileLimit(String name, int limit);
 
   /// No description provided for @remotePairEntry.
   ///

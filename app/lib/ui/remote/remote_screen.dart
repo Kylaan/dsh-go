@@ -200,12 +200,13 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
         SettingsSection(
           title: l10n.commonMore,
           children: [
-            SettingsTile(
-              icon: AppIcons.save,
-              tinted: false,
-              spot: Spots.remoteSessionBackup,
-              onTap: () => push(const SessionBackupPage()),
-            ),
+            if (ref.watch(advancedBackendProvider))
+              SettingsTile(
+                icon: AppIcons.save,
+                tinted: false,
+                spot: Spots.remoteSessionBackup,
+                onTap: () => push(const SessionBackupPage()),
+              ),
             SettingsTile(
               icon: AppIcons.webConsole,
               tinted: false,
@@ -502,7 +503,7 @@ class _SshRow extends ConsumerWidget {
         icon: hostKindIcon(HostKind.ssh),
         tinted: false,
         title: config.name,
-        subtitle: config.address,
+        subtitle: '${config.backend == RemoteBackend.codex ? "Codex · " : ""}${config.address}',
         onTap: onTap,
         value: view == null ? null : _HostState(view),
         trailing: _EdgeIconButton(

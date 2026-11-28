@@ -11138,6 +11138,13 @@
   "remoteHostedUndoFailed": "无法恢复分享，删除可能已开始。请检查“我的分享链接”。",
   "remoteHostedCreatedUnsaved": "链接已创建，可以复制使用，但尚未保存到本机。请保留链接，并到“我的分享链接”重试保存。",
   "remoteHostedStopFailed": "未能停止分享，链接仍然有效。请重试。",
+  "remoteCodexHostIntro": "通过 SSH 连接服务器上已登录的 Codex。",
+  "remoteCodexHostHelp": "使用服务器上的 Codex 登录。留空使用默认路径。",
+  "remoteCodexBinary": "Codex 可执行文件（可选）",
+  "remoteCodexSocket": "控制 socket（可选）",
+  "remoteCodexWorkspace": "Codex 工作台",
+  "remoteCodexWorkspaceHint": "通过 SSH 查看远程 Codex 对话 · 只读",
+  "remoteDshPluginsRequireDsh": "此功能仅适用于 DSH 插件，请先切换到 DSH 主机。",
   "remoteNetworkLocalIpVersion": "手机 ICE IP 版本",
   "remoteNetworkRemoteIpVersion": "主机 ICE IP 版本",
   "remoteNetworkIceProtocol": "ICE 协议",
@@ -11145,6 +11152,17 @@
   "remoteErrHistoryModeChanged": "主机已不支持精简历史，请切换到其他主机后再连回来，或重启 App，重新加载历史",
   "remoteCompactHistoryHint": "支持的 DSH Remote 主机会精简历史工具详情，实时回复和审批不变。切换主机或重启 App 后生效；旧主机仍传输完整历史。",
   "searchKwRemoteCompactHistory": "精简 简洁 历史 工具 传输 流量 远程 compact slim lite",
+  "remoteAttachmentFileLimit": "{name}：当前主机支持的文件上限为 {limit} MiB。",
+  "@remoteAttachmentFileLimit": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "remotePairEntry": "扫码配对电脑",
   "remotePairEntryHint": "扫电脑上 Remote 插件显示的二维码，不用注册 Remote 账号（需要先登录 DeepSeek）",
   "remotePairAddComputer": "扫码添加电脑",

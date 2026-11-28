@@ -99,13 +99,13 @@ String formatBytes(int bytes) {
 }
 
 /// Why [a] can't be attached, or null when it can.
-String? attachmentProblem(DraftAttachment a) {
+String? attachmentProblem(DraftAttachment a, {int fileByteLimit = maxFileBytes}) {
   if (a.size == 0) return appL10n.stateAttachmentEmpty(a.name);
   if (a.isImage && a.size > maxImageBytes) {
     return appL10n.stateAttachmentImageLimit(a.name);
   }
-  if (!a.isImage && a.size > maxFileBytes) {
-    return appL10n.stateAttachmentFileLimit(a.name);
+  if (!a.isImage && a.size > fileByteLimit) {
+    return fileLimitProblem(a.name, fileByteLimit);
   }
   return null;
 }
@@ -126,6 +126,10 @@ int totalAttachmentBytes(Iterable<DraftAttachment> attachments) {
 String? attachmentBudgetProblem(int heldBytes, DraftAttachment a, {int limit = maxMessageBytes}) =>
     heldBytes + a.size > limit ? appL10n.stateAttachmentTotalLimit : null;
 
+String fileLimitProblem(String name, int limit) => limit == maxFileBytes
+    ? appL10n.stateAttachmentFileLimit(name)
+    : appL10n.remoteAttachmentFileLimit(name, limit ~/ (1024 * 1024));
+
 /// The system pickers behind the composer's ＋ menu. Tests swap in a fake.
 abstract class AttachmentPicker {
   Future<List<DraftAttachment>> pickImages({required int limit});
@@ -140,7 +144,8 @@ abstract class AttachmentPicker {
 }
 
 class DeviceAttachmentPicker implements AttachmentPicker {
-  const DeviceAttachmentPicker();
+  const DeviceAttachmentPicker({this.fileByteLimit = maxFileBytes});
+  final int fileByteLimit;
 
   // Phone photos are 12–50 MP; the model gains nothing past ~2.5k on the long
   // side and the upload shrinks tenfold. Re-encoding also turns HEIC into JPEG.
@@ -177,6 +182,7 @@ class DeviceAttachmentPicker implements AttachmentPicker {
   Future<PickedAttachments> pickFiles({int limit = maxAttachments, int heldBytes = 0}) async => _readAttachmentFiles(
     (await FilePicker.pickFiles()).map(_AttachmentFileInput.platform),
     limit: limit,
+    fileByteLimit: fileByteLimit,
     heldBytes: heldBytes,
   );
 
@@ -201,6 +207,7 @@ Future<PickedAttachments> _readAttachmentFiles(
   Iterable<_AttachmentFileInput> picked, {
   required int limit,
   required int heldBytes,
+  required int fileByteLimit,
 }) async {
   final accepted = <DraftAttachment>[];
   // Bytes already in the tray plus what this pick has retained so far: the
@@ -215,8 +222,8 @@ Future<PickedAttachments> _readAttachmentFiles(
     // Metadata can reject an oversized file without opening it, but cannot
     // authorize a read: content providers may omit it or report a stale size.
     final length = file.lengthSync();
-    if (length != null && length > maxFileBytes) {
-      problem ??= appL10n.stateAttachmentFileLimit(file.name);
+    if (length != null && length > fileByteLimit) {
+      problem ??= fileLimitProblem(file.name, fileByteLimit);
       continue;
     }
     if (length != null && usedBytes + length > maxMessageBytes) {
@@ -237,7 +244,7 @@ Future<PickedAttachments> _readAttachmentFiles(
         prefix.setRange(prefixLength, prefixLength + take, chunk);
         prefixLength += take;
         mediaType = inlineImageType(Uint8List.sublistView(prefix, 0, prefixLength));
-        final budget = mediaType == null ? maxFileBytes : maxImageBytes;
+        final budget = mediaType == null ? fileByteLimit : maxImageBytes;
         if ((length != null && length > budget) || chunk.length > budget - bytes.length) {
           tooLarge = true;
           break; // Cancels the stream without retaining the excess chunk.
@@ -258,12 +265,13 @@ Future<PickedAttachments> _readAttachmentFiles(
       problem ??= overMessageBudget
           ? appL10n.stateAttachmentTotalLimit
           : (mediaType == null
-                ? appL10n.stateAttachmentFileLimit(file.name)
+                ? fileLimitProblem(file.name, fileByteLimit)
                 : appL10n.stateAttachmentImageLimit(file.name));
       continue;
     }
     final attachment = DraftAttachment(name: file.name, bytes: bytes.takeBytes(), mediaType: mediaType);
-    final issue = attachmentProblem(attachment) ?? attachmentBudgetProblem(usedBytes, attachment);
+    final issue =
+        attachmentProblem(attachment, fileByteLimit: fileByteLimit) ?? attachmentBudgetProblem(usedBytes, attachment);
     if (issue != null) {
       problem ??= issue;
     } else {
@@ -295,7 +303,7 @@ Future<String> _readAttachmentText(_AttachmentFileInput f, {required int maxByte
 /// OH uses public ArkTS document grants and owned local cache files. Photos
 /// keep the existing image-picker path; no URI is converted into a Dart path.
 class OhosAttachmentPicker extends DeviceAttachmentPicker {
-  const OhosAttachmentPicker();
+  const OhosAttachmentPicker({super.fileByteLimit});
   static const _files = OhosAttachmentFiles();
 
   @override
@@ -304,7 +312,7 @@ class OhosAttachmentPicker extends DeviceAttachmentPicker {
     if (heldBytes >= maxMessageBytes) return PickedAttachments(const [], problem: appL10n.stateAttachmentTotalLimit);
     return _files.consume(
       limit: limit.clamp(1, maxAttachments),
-      maxFileBytes: maxFileBytes,
+      maxFileBytes: fileByteLimit,
       maxTotalBytes: (maxMessageBytes - heldBytes).clamp(0, maxMessageBytes),
       maxImageBytes: maxImageBytes,
       allowEmpty: false,
@@ -318,13 +326,14 @@ class OhosAttachmentPicker extends DeviceAttachmentPicker {
             break;
           }
           if (entry.problem != null) {
-            problem ??= _nativeAttachmentProblem(entry);
+            problem ??= _nativeAttachmentProblem(entry, fileByteLimit);
             continue;
           }
           final selected = await _readAttachmentFiles(
             [_AttachmentFileInput(entry.name, () => entry.size, entry.readAsByteStream)],
             limit: 1,
             heldBytes: used,
+            fileByteLimit: fileByteLimit,
           );
           problem ??= selected.problem;
           accepted.addAll(selected.attachments);
@@ -359,8 +368,8 @@ class OhosAttachmentPicker extends DeviceAttachmentPicker {
   );
 }
 
-String _nativeAttachmentProblem(OhosAttachmentFile file) => switch (file.problem) {
-  'file_too_large' => appL10n.stateAttachmentFileLimit(file.name),
+String _nativeAttachmentProblem(OhosAttachmentFile file, int fileByteLimit) => switch (file.problem) {
+  'file_too_large' => fileLimitProblem(file.name, fileByteLimit),
   'image_too_large' => appL10n.stateAttachmentImageLimit(file.name),
   'total_too_large' => appL10n.stateAttachmentTotalLimit,
   'too_many' => appL10n.chatAttachmentLimit(maxAttachments),
@@ -368,12 +377,17 @@ String _nativeAttachmentProblem(OhosAttachmentFile file) => switch (file.problem
   _ => appL10n.chatOpenAttachmentFailed,
 };
 
-AttachmentPicker createAttachmentPicker({String? operatingSystem}) =>
+AttachmentPicker createAttachmentPicker({String? operatingSystem, int fileByteLimit = maxFileBytes}) =>
     (operatingSystem ?? (kIsWeb ? 'web' : Platform.operatingSystem)) == 'ohos'
-    ? const OhosAttachmentPicker()
-    : const DeviceAttachmentPicker();
+    ? OhosAttachmentPicker(fileByteLimit: fileByteLimit)
+    : DeviceAttachmentPicker(fileByteLimit: fileByteLimit);
 
-final attachmentPickerProvider = Provider<AttachmentPicker>((ref) => createAttachmentPicker());
+final attachmentPickerProvider = Provider<AttachmentPicker>(
+  (ref) => createAttachmentPicker(
+    fileByteLimit:
+        ref.watch(activeConnectionProvider.select((c) => c.value?.client.capabilities.fileUploadLimit)) ?? maxFileBytes,
+  ),
+);
 
 // Widths each sent image's thumbnail was decoded at. A refetch returns a new
 // array and [MemoryImage] matches bytes by identity, so once these bytes are

@@ -129,6 +129,20 @@ void main() {
   });
   tearDown(() => FilePickerPlatform.instance = original);
 
+  test('Codex picker enforces its smaller limit before and during reads', () async {
+    const codex = DeviceAttachmentPicker(fileByteLimit: 30 * _mib);
+    final oversized = _File('large.bin', _megabytes(31), reportedLength: 31 * _mib);
+    final unknown = _File('unknown.bin', _megabytes(31));
+    picker.selected = [oversized, unknown, _small('ok.txt')];
+    final result = await codex.pickFiles();
+    expect(result.attachments.map((a) => a.name), ['ok.txt']);
+    expect(result.problem, contains('30 MiB'));
+    expect(oversized.streams, 0);
+    expect(unknown.emitted, 31);
+    expect(unknown.closed, isTrue);
+    expect(unknown.wholeReads, 0);
+  });
+
   test('failed file read keeps earlier and later valid selections', () async {
     final unreadable = _File('unreadable.txt', [
       Uint8List.fromList([1, 2]),

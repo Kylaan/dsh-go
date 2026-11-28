@@ -841,6 +841,7 @@ final sessionContentSearchProvider = Provider<SessionContentSearch?>((ref) {
     ),
   );
   if (client == null) return null;
+  if (client.capabilities.backend == 'codex') return HostContentSearch(client);
   return HostContentSearch(client, fallbackSearch: (query) => _searchHostUserCorpus(ref, client, query));
 });
 

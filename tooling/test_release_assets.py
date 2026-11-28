@@ -28,7 +28,7 @@ FAKE_GH = """#!{python}
 import json, os, shutil, sys
 args = sys.argv[1:]
 open(os.environ["FAKE_LOG"], "a").write(" ".join(args) + "\\n")
-assert args[:1] == ["release"] and args[args.index("--repo") + 1] == "ccch1mneyyy/dsh-go", args
+assert args[:1] == ["release"] and args[args.index("--repo") + 1] == os.environ.get("FAKE_REPO", "ccch1mneyyy/dsh-go"), args
 if args[1] == "list":
     print(os.environ["FAKE_RELEASES"])
 elif args[1] == "download":
@@ -280,6 +280,17 @@ class PublishedTest(unittest.TestCase):
         got.write_bytes(b"truncated")
         self.assertEqual(published_apk("v1.0.7", cache).read_bytes(), original.read_bytes())
         self.assertEqual(self.log.read_text().count("release download v1.0.7"), 2)
+
+    def test_repository_override_is_used_for_listing_downloading_and_cache(self):
+        self.release("v1.0.7")
+        cache = self.dir / "cache"
+        upstream = published_apk("v1.0.7", cache)
+        with mock.patch.dict(os.environ, {"FAKE_REPO": "example/fork"}):
+            self.assertEqual(previous_releases("v1.0.9", 1, "example/fork"), ["v1.0.8"])
+            fork = published_apk("v1.0.7", cache, "example/fork")
+        self.assertNotEqual(fork, upstream)
+        self.assertEqual(fork.read_bytes(), upstream.read_bytes())
+        self.assertEqual(self.log.read_text().count("--repo example/fork"), 2)
 
     def test_an_apk_unlike_its_sums_is_refused(self):
         self.release("v1.0.6", sums_for="00" * 32)

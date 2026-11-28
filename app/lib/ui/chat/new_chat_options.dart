@@ -111,14 +111,15 @@ class NewChatOptions extends ConsumerWidget {
     final l10n = context.l10n;
     final pending = ref.watch(pendingNewChatModesProvider);
 
-    final presets = newChatPresets(ref.watch(agentPresetsProvider).value);
+    final advanced = ref.watch(advancedBackendProvider);
+    final presets = newChatPresets(advanced ? ref.watch(agentPresetsProvider).value : null);
     final fallbackPreset = defaultPreset(presets);
     AgentPresetInfo? shownPreset = fallbackPreset;
     for (final preset in presets) {
       if (preset.id == pending.preset && preset.broken == null) shownPreset = preset;
     }
 
-    final permissions = ref.watch(permissionStateProvider(null)).value;
+    final permissions = advanced ? ref.watch(permissionStateProvider(null)).value : null;
     final hasPermissions = permissions != null && permissions.options.isNotEmpty;
     final local = ref.watch(activeConnectionProvider.select((c) => c.value?.isLocal ?? false));
     final autoApprove = ref.watch(settingsProvider.select((s) => s.autoApproveCommands));

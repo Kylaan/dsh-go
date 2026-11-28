@@ -448,7 +448,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     });
     // Opening the chat counts as "open" for the balance (throttled to 1/min).
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(balanceProvider.notifier).refresh();
+      if (mounted && ref.read(advancedBackendProvider)) ref.read(balanceProvider.notifier).refresh();
       // Asked for from another page before this one was built.
       if (mounted && ref.read(repairDraftProvider) != null) _takeRepairDraft();
       if (mounted && ref.read(composerInsertProvider) != null) {
@@ -618,8 +618,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       // longer offers falls back to the default, a hidden Host default to
       // the offered one.
       final setup = OwedSetup(
-        preset: newChatPresetToApply(ref.read(agentPresetsProvider).value, pendingModes.preset),
-        permission: newChatPermissionToApply(ref.read(permissionStateProvider(null)).value, pendingModes.permission),
+        preset: ref.read(advancedBackendProvider)
+            ? newChatPresetToApply(ref.read(agentPresetsProvider).value, pendingModes.preset)
+            : null,
+        permission: ref.read(advancedBackendProvider)
+            ? newChatPermissionToApply(ref.read(permissionStateProvider(null)).value, pendingModes.permission)
+            : null,
         model: ref.read(pendingModelProvider),
       );
       _draftKey = sessionId;
@@ -956,7 +960,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                 for (final (mode, icon, title, subtitle) in [
                   (SendMode.steer, AppIcons.steer, appL10n.chatSteer, appL10n.chatSteerHint),
                   (SendMode.interrupt, AppIcons.interrupt, appL10n.chatInterruptAndSend, appL10n.chatInterruptHint),
-                  (SendMode.queue, AppIcons.queued, appL10n.chatQueue, appL10n.chatQueueHint),
+                  if (ref.read(advancedBackendProvider))
+                    (SendMode.queue, AppIcons.queued, appL10n.chatQueue, appL10n.chatQueueHint),
                 ])
                   SettingsTile(
                     tinted: false,
@@ -1078,9 +1083,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       final choice = await showPlusPanel(
         context,
         files: canStageFiles(ref.read(activeConnectionProvider).value, ref.read(activeHostProvider)),
-        sessionId: ref.read(currentSessionProvider),
-        generate: ref.read(mediaPluginProvider) != MediaPluginState.absent,
-        call: true,
+        sessionId: ref.read(advancedBackendProvider) ? ref.read(currentSessionProvider) : null,
+        generate: ref.read(advancedBackendProvider) && ref.read(mediaPluginProvider) != MediaPluginState.absent,
+        call: ref.read(advancedBackendProvider),
       );
       if (choice is CallChoice) {
         if (ownsDraft() && mounted) await _startCall(ownsDraft);
@@ -1152,7 +1157,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     var heldBytes = totalAttachmentBytes(_drafts);
     final ok = <DraftAttachment>[];
     for (final a in picked) {
-      final p = attachmentProblem(a) ?? attachmentBudgetProblem(heldBytes, a);
+      final p =
+          attachmentProblem(
+            a,
+            fileByteLimit:
+                ref.read(activeConnectionProvider).value?.client.capabilities.fileUploadLimit ?? maxFileBytes,
+          ) ??
+          attachmentBudgetProblem(heldBytes, a);
       if (p != null) {
         problem ??= p;
       } else if (ok.length < room) {
@@ -1485,6 +1496,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   }
 
   void _openUsage(String sessionId, ModelSelection? model) {
+    if (!ref.read(advancedBackendProvider)) ref.invalidate(accountUsageProvider);
     final turns = ref.read(chatProvider(sessionId)).turns;
     showUsageSheet(context, sessionId: sessionId, model: model, speed: speedFigure(tracesTokensPerSecond(turns)));
   }
@@ -1693,6 +1705,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         : ref.watch(
             sessionsProvider.select((async) => async.value?.where((s) => s.sessionId == sessionId).firstOrNull?.title),
           );
+    final advanced = ref.watch(advancedBackendProvider);
+    final attachmentsEnabled = ref.watch(activeConnectionProvider).value?.client.capabilities.attachments ?? advanced;
     final pendingModel = ref.watch(pendingModelProvider);
     final newFolder = sessionId == null
         ? ref.watch(drawerViewProvider).byId(ref.watch(pendingSessionFolderProvider))
@@ -1727,7 +1741,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             null || 'completed' || 'max-tokens' => l10n.chatTurnCompleted,
             _ => l10n.chatTurnError,
           };
-          ref.read(balanceProvider.notifier).refresh();
+          if (advanced) ref.read(balanceProvider.notifier).refresh();
         }
       });
     }
@@ -1850,12 +1864,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final running = chat?.running ?? false;
     final pillsBesideStrip = sessionId != null && running && !typing;
     final pillsInCapsules = !readOnly && !running && !typing;
-    final composerPills = _composerPills(
-      sessionId,
-      autoApprove: chat?.autoApprove ?? false,
-      generate: readOnly ? null : generate,
-      risk: !pillsBesideStrip,
-    );
+    final composerPills = !advanced
+        ? null
+        : _composerPills(
+            sessionId,
+            autoApprove: chat?.autoApprove ?? false,
+            generate: readOnly ? null : generate,
+            risk: !pillsBesideStrip,
+          );
     final headerHeight = typing ? MediaQuery.paddingOf(context).top + AppSpace.sm : ChatHeader.heightOf(context);
 
     Widget backdrop(Widget child) {
@@ -1921,12 +1937,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                           : inHostDefault
                                           ? context.l10n.viewEmptyHostDefaultDirectory
                                           : null,
-                                      onWorkspace: () => showWorkspaceSheet(
-                                        context,
-                                        onManage: () =>
-                                            Navigator.of(context)
-                                                .push(MaterialPageRoute<void>(builder: (_) => const WorkspacesPage())),
-                                      ),
+                                      onWorkspace: !advanced
+                                          ? null
+                                          : () => showWorkspaceSheet(
+                                              context,
+                                              onManage: () => Navigator.of(
+                                                context,
+                                              ).push(MaterialPageRoute<void>(builder: (_) => const WorkspacesPage())),
+                                            ),
                                     ),
                                   ],
                                 ),
@@ -2001,10 +2019,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                 HapticFeedback.selectionClick();
                                 ref.read(currentSessionProvider.notifier).select(null);
                               },
-                        onCall: isChild ? null : _callFromHeader,
+                        onCall: isChild || !advanced ? null : _callFromHeader,
                         // The title pill opens the whole session's details (on a
                         // wide window it folds and unfolds the panel beside us).
-                        onTitleTap: sessionId == null
+                        onTitleTap: sessionId == null || !advanced
                             ? null
                             : () => SessionDetailPage.open(context, sessionId, toggle: true),
                         // A phone's conversation has no room for it beside its title: the
@@ -2152,7 +2170,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                     duration: AppMotion.of(context, AppMotion.standard),
                                     curve: AppMotion.std,
                                     alignment: Alignment.bottomCenter,
-                                    child: connected
+                                    child: connected && advanced
                                         ? const _BalanceBannerSlot()
                                         : const SizedBox(width: double.infinity),
                                   ),
@@ -2209,9 +2227,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                           ),
                                         ],
                                         // It gives the activity strip its place while a reply generates.
-                                        if (!readOnly) ComposerStripSlot(sessionId: sessionId, visible: !running),
+                                        if (!readOnly && advanced)
+                                          ComposerStripSlot(sessionId: sessionId, visible: !running),
                                       ],
-                                      accessory: pillsBesideStrip
+                                      accessory: pillsBesideStrip && advanced
                                           ? _stripRisk(sessionId, autoApprove: chat?.autoApprove ?? false)
                                           : null,
                                     ),
@@ -2220,7 +2239,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                 // The capsules (ui.json's and plugins'), led
                                 // by the chat's pills; they step aside while a
                                 // reply generates; nothing at all without any.
-                                if (!readOnly)
+                                if (!readOnly && advanced)
                                   _DockAside(
                                     aside: typing,
                                     child: NativeComposerBar(
@@ -2292,7 +2311,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                         ? l10n.commonWaitingAnswer
                                         : null,
                                     placeholder: generate == null
-                                        ? null
+                                        ? (advanced ? null : l10n.chatComposerHint.replaceFirst('DSH', 'Codex'))
                                         : _editing && !generate.isVideo
                                         ? l10n.mediaHintEdit
                                         : generate.isVideo
@@ -2300,12 +2319,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                         : l10n.mediaHintImage,
                                     onSend: _send,
                                     onSendOptions: chat?.controlReady ?? true ? _sendOptions : null,
-                                    voice: _voice,
+                                    voice: advanced ? _voice : null,
                                     onKeyEvent: _composerKey,
-                                    onContentInserted: connected ? _pasteContent : null,
+                                    onContentInserted: connected && attachmentsEnabled ? _pasteContent : null,
                                     onStop: _stop,
                                     hasAttachments: _drafts.isNotEmpty,
-                                    leading: AttachButton(onPressed: connected ? _attach : null),
+                                    leading: attachmentsEnabled
+                                        ? AttachButton(onPressed: connected ? _attach : null)
+                                        : const SizedBox.shrink(),
                                     keyboardInset: MediaQuery.viewInsetsOf(context).bottom,
                                     footer: _composerOpens(context) && !isChild
                                         ? ComposerModelPill(
@@ -2329,8 +2350,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                               labels: frameLabels(generate, generateModel, _drafts.length),
                                             ),
                                     ),
-                                    accessory: sessionId == null || contextFraction == null
+                                    accessory: sessionId == null
                                         ? null
+                                        : contextFraction == null
+                                        ? (advanced
+                                              ? null
+                                              : IconButton(
+                                                  tooltip: l10n.activityUsage,
+                                                  onPressed: () => _openUsage(sessionId, chat?.model),
+                                                  icon: const Icon(Icons.data_usage_outlined),
+                                                ))
                                         : ContextRing(
                                             fraction: contextFraction,
                                             onTap: () => _openUsage(sessionId, chat?.model),

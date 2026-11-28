@@ -19601,6 +19601,27 @@ class L10nEn extends L10n {
   String get remoteHostedStopFailed => 'Couldn’t stop sharing. The link is still active. Please retry.';
 
   @override
+  String get remoteCodexHostIntro => 'Connect to Codex already signed in on your SSH host.';
+
+  @override
+  String get remoteCodexHostHelp => 'Uses the Codex account on the host. Leave paths empty to use the defaults.';
+
+  @override
+  String get remoteCodexBinary => 'Codex executable (optional)';
+
+  @override
+  String get remoteCodexSocket => 'Control socket (optional)';
+
+  @override
+  String get remoteCodexWorkspace => 'Codex workspace';
+
+  @override
+  String get remoteCodexWorkspaceHint => 'Browse remote Codex over SSH · Read only';
+
+  @override
+  String get remoteDshPluginsRequireDsh => 'Plugins require a DSH backend. Switch to a DSH host to continue.';
+
+  @override
   String get remoteNetworkLocalIpVersion => 'Phone ICE IP version';
 
   @override
@@ -19622,6 +19643,11 @@ class L10nEn extends L10n {
 
   @override
   String get searchKwRemoteCompactHistory => 'compact slim lite history tools transfer bandwidth remote';
+
+  @override
+  String remoteAttachmentFileLimit(String name, int limit) {
+    return '$name: this host accepts files up to $limit MiB.';
+  }
 
   @override
   String get remotePairEntry => 'Pair a computer by scanning';
